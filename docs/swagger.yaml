@@ -8,11 +8,105 @@ definitions:
       status:
         type: boolean
     type: object
+  models.AdminRewardRequestItem:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      reward_name:
+        type: string
+      reward_quantity:
+        type: number
+      reward_rule_id:
+        type: string
+      status:
+        type: string
+      symbol:
+        type: string
+      updated_at:
+        type: string
+      user_email:
+        type: string
+      user_id:
+        type: string
+    type: object
   models.HistoricalINRValue:
     properties:
       date:
         type: string
       inr_value:
+        type: number
+    type: object
+  models.LedgerEntry:
+    properties:
+      account_type:
+        type: string
+      amount_inr:
+        type: number
+      brokerage:
+        type: number
+      created_at:
+        type: string
+      entry_type:
+        type: string
+      gst:
+        type: number
+      id:
+        type: string
+      order_id:
+        type: string
+      order_side:
+        type: string
+      order_status:
+        type: string
+      other_charges:
+        type: number
+      price:
+        type: number
+      qty:
+        type: number
+      stock_id:
+        type: string
+      stt:
+        type: number
+      symbol:
+        type: string
+      total_charges:
+        type: number
+      user_email:
+        type: string
+      user_id:
+        type: string
+      user_reward_id:
+        type: string
+    type: object
+  models.LedgerRes:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/models.LedgerEntry'
+        type: array
+      summary:
+        $ref: '#/definitions/models.LedgerSummary'
+    type: object
+  models.LedgerSummary:
+    properties:
+      is_balanced:
+        type: boolean
+      total_brokerage_inr:
+        type: number
+      total_charges_inr:
+        type: number
+      total_credit_inr:
+        type: number
+      total_debit_inr:
+        type: number
+      total_gst_inr:
+        type: number
+      total_other_charges_inr:
+        type: number
+      total_stt_inr:
         type: number
     type: object
   models.PlaceOrderRequest:
@@ -213,7 +307,120 @@ info:
   title: Stocky Trade API
   version: "1.0"
 paths:
+  /admin/ledger:
+    get:
+      description: Returns internal double-entry ledger rows (STOCK, CASH, BROKERAGE,
+        STT, GST, OTHER_FEE) along with debit/credit balance and charge totals. Admin
+        only.
+      parameters:
+      - description: Admin JWT token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Filter by user UUID
+        in: query
+        name: user_id
+        type: string
+      - description: Filter by order UUID
+        in: query
+        name: order_id
+        type: string
+      - description: Filter by entry type (DEBIT, CREDIT)
+        in: query
+        name: entry_type
+        type: string
+      - description: Filter by account type (STOCK, CASH, BROKERAGE, STT, GST, OTHER_FEE)
+        in: query
+        name: account_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.LedgerRes'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Get double-entry ledger entries and fee summary
+      tags:
+      - Admin Ledger
   /admin/reward:
+    get:
+      description: Returns records from user_rewards filtered by status (defaults
+        to PENDING).
+      parameters:
+      - description: Admin JWT token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Filter by status (PENDING, APPROVED, REJECTED, PROCESSING, COMPLETED,
+          FAILED)
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/models.AdminRewardRequestItem'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: List user reward requests for admin review
+      tags:
+      - Admin Rewards
     post:
       consumes:
       - application/json

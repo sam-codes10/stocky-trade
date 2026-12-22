@@ -32,7 +32,7 @@ func requestLogger() gin.HandlerFunc {
 
 func InitRouters(db *sql.DB, redisClient redis.Client, rewardPool *worker.RewardWorkerPool) *gin.Engine {
 	r := gin.New()
-	r.Use(requestLogger())
+	r.Use(gin.Recovery(), requestLogger())
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
@@ -65,7 +65,9 @@ func InitRouters(db *sql.DB, redisClient redis.Client, rewardPool *worker.Reward
 	adminRoutes := r.Group("/admin")
 	adminRoutes.Use(middleware.AdminAuthMiddleware())
 	{
-		adminRoutes.POST("/reward",controllers.ApproveOrRejectRewardRequests)
+		adminRoutes.GET("/reward", controllers.GetRewardRequests)
+		adminRoutes.POST("/reward", controllers.ApproveOrRejectRewardRequests)
+		adminRoutes.GET("/ledger", controllers.GetLedger)
 	}
 
 	return r

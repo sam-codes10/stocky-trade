@@ -46,12 +46,13 @@ func (p *OrderUpdateWorkerPool) Start(ctx context.Context) {
 						return
 					case job := <-webhooks.OrderUpdatesChan:
 						logrus.WithFields(logrus.Fields{
-							"worker_id":    workerID,
-							"execution_id": job.ExecutionID,
-							"oms_id":       job.OmsID,
-							"order_status": job.OrderStatus,
+							"worker_id":     workerID,
+							"execution_id":  job.ExecutionID,
+							"oms_id":        job.OmsID,
+							"order_status":  job.OrderStatus,
+							"total_charges": job.Charges.TotalCharges,
 						}).Info("Order update worker picked up job")
-						ProcessOrderUpdates(ctx, p.db, job.ExecutionID, job.OmsID, job.OrderStatus)
+						ProcessOrderUpdates(ctx, p.db, job.ExecutionID, job.OmsID, job.OrderStatus, job.Charges)
 					}
 				}
 			}()
@@ -63,7 +64,7 @@ func (p *OrderUpdateWorkerPool) Stop() {
 	p.wg.Wait()
 }
 
-func ProcessOrderUpdates(ctx context.Context, db *sql.DB, execution_id, oms_id, order_status string) {
+func ProcessOrderUpdates(ctx context.Context, db *sql.DB, execution_id, oms_id, order_status string, charges webhooks.OrderCharges) {
 	if db == nil {
 		logrus.WithField("oms_id", oms_id).Error("ProcessOrderUpdates: database connection is not initialized")
 		return
@@ -165,13 +166,12 @@ func ProcessOrderUpdates(ctx context.Context, db *sql.DB, execution_id, oms_id, 
 		}
 	}
 
-	// Step 2: insert record into ledger table.
-	if _, err := tx.ExecContext(txCtx, `
-		INSERT INTO ledger (user_id, stock_id, qty, price, order_id, order_side, order_status, user_reward_id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
-	`, userID, stockID, qty, price, oms_id, orderSide, order_status, userRewardID); err != nil {
-		logrus.WithError(err).WithField("oms_id", oms_id).Error("ProcessOrderUpdates: failed to insert ledger entry")
-		return
+	// Step 2: insert balanced double-entry ledger rows for completed orders.
+	if order_status == "COMPLETED" {
+		if err := insertDoubleEntryLedger(txCtx, tx, userID, stockID, oms_id, orderSide, order_status, qty, price, charges, userRewardID); err != nil {
+			logrus.WithError(err).WithField("oms_id", oms_id).Error("ProcessOrderUpdates: failed to insert ledger entries")
+			return
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -188,8 +188,86 @@ func ProcessOrderUpdates(ctx context.Context, db *sql.DB, execution_id, oms_id, 
 		"order_status":   order_status,
 		"qty":            qty,
 		"price":          price,
+		"total_charges":  charges.TotalCharges,
 		"user_reward_id": userRewardID.String,
 	}).Info("ProcessOrderUpdates: order update processed successfully")
+
+	if order_status == "COMPLETED" && !userRewardID.Valid {
+		go AdmitUserReward(db, userID, "order")
+	}
+}
+
+func insertDoubleEntryLedger(ctx context.Context, tx *sql.Tx, userID, stockID, orderID, orderSide, orderStatus string, qty, price float64, charges webhooks.OrderCharges, userRewardID sql.NullString) error {
+	round4 := func(v float64) float64 {
+		return math.Round(v*10000) / 10000
+	}
+
+	gross := round4(qty * price)
+	brokerage := round4(charges.Brokerage)
+	stt := round4(charges.STT)
+	gst := round4(charges.GST)
+	otherCharges := round4(charges.OtherCharges)
+	totalCharges := round4(brokerage + stt + gst + otherCharges)
+
+	type ledgerRow struct {
+		entryType    string
+		accountType  string
+		qty          float64
+		amountINR    float64
+		brokerage    float64
+		stt          float64
+		gst          float64
+		otherCharges float64
+		totalCharges float64
+	}
+
+	var rows []ledgerRow
+	if orderSide == "BUY" {
+		// BUY: DEBIT STOCK (gross) + DEBIT fee expenses = CREDIT CASH (gross + total_charges)
+		rows = []ledgerRow{
+			{entryType: "DEBIT", accountType: "STOCK", qty: qty, amountINR: gross},
+			{entryType: "DEBIT", accountType: "BROKERAGE", amountINR: brokerage, brokerage: brokerage},
+			{entryType: "DEBIT", accountType: "STT", amountINR: stt, stt: stt},
+			{entryType: "DEBIT", accountType: "GST", amountINR: gst, gst: gst},
+			{entryType: "DEBIT", accountType: "OTHER_FEE", amountINR: otherCharges, otherCharges: otherCharges},
+			{entryType: "CREDIT", accountType: "CASH", amountINR: round4(gross + totalCharges), totalCharges: totalCharges},
+		}
+	} else {
+		// SELL: DEBIT CASH (gross - total_charges) + DEBIT fee expenses = CREDIT STOCK (gross)
+		rows = []ledgerRow{
+			{entryType: "CREDIT", accountType: "STOCK", qty: qty, amountINR: gross},
+			{entryType: "DEBIT", accountType: "BROKERAGE", amountINR: brokerage, brokerage: brokerage},
+			{entryType: "DEBIT", accountType: "STT", amountINR: stt, stt: stt},
+			{entryType: "DEBIT", accountType: "GST", amountINR: gst, gst: gst},
+			{entryType: "DEBIT", accountType: "OTHER_FEE", amountINR: otherCharges, otherCharges: otherCharges},
+			{entryType: "DEBIT", accountType: "CASH", amountINR: round4(gross - totalCharges), totalCharges: totalCharges},
+		}
+	}
+
+	const insertQuery = `
+		INSERT INTO ledger (
+			user_id, stock_id, qty, price, amount_inr,
+			order_id, order_side, order_status,
+			entry_type, account_type,
+			brokerage, stt, gst, other_charges, total_charges,
+			user_reward_id, created_at, updated_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), NOW())
+	`
+
+	for _, r := range rows {
+		if _, err := tx.ExecContext(ctx, insertQuery,
+			userID, stockID, r.qty, price, r.amountINR,
+			orderID, orderSide, orderStatus,
+			r.entryType, r.accountType,
+			r.brokerage, r.stt, r.gst, r.otherCharges, r.totalCharges,
+			userRewardID,
+		); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func upsertPosition(ctx context.Context, tx *sql.Tx, userID, stockID, orderSide string, qty, price float64) error {

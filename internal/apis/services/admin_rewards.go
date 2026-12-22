@@ -8,9 +8,86 @@ import (
 	"stocky-trade/internal/apis/apihelpers"
 	"stocky-trade/internal/apis/models"
 	"stocky-trade/internal/worker"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 )
+
+var validRewardStatuses = map[string]bool{
+	"PENDING":    true,
+	"APPROVED":   true,
+	"REJECTED":   true,
+	"PROCESSING": true,
+	"COMPLETED":  true,
+	"FAILED":     true,
+}
+
+func (s *Service) GetRewardRequests(ctx context.Context, status string) (int, apihelpers.ApiRes) {
+	status = strings.ToUpper(strings.TrimSpace(status))
+	if status == "" {
+		status = "PENDING"
+	}
+	if !validRewardStatuses[status] {
+		return http.StatusBadRequest, apihelpers.ApiRes{
+			Status:  false,
+			Message: "invalid status filter (allowed: PENDING, APPROVED, REJECTED, PROCESSING, COMPLETED, FAILED)",
+			Data:    nil,
+		}
+	}
+
+	if s == nil || s.DB == nil {
+		logrus.Error("GetRewardRequests: database connection is not initialized")
+		return apihelpers.SendInternalServerError("database connection is not initialized")
+	}
+
+	const query = `
+		SELECT ur.id, ur.user_id, u.email, ur.reward_rule_id, rr.reward_name, sp.symbol, rr.reward_quantity, ur.status, ur.created_at, ur.updated_at
+		FROM user_rewards ur
+		JOIN users u ON u.id = ur.user_id
+		JOIN reward_rules rr ON rr.id = ur.reward_rule_id
+		JOIN stocks_price sp ON sp.id = rr.reward_stock_id
+		WHERE ur.status = $1
+		ORDER BY ur.created_at ASC
+	`
+
+	rows, err := s.DB.QueryContext(ctx, query, status)
+	if err != nil {
+		logrus.WithError(err).WithField("status_filter", status).Error("GetRewardRequests: failed to query user_rewards")
+		return apihelpers.SendInternalServerError("failed to fetch reward requests")
+	}
+	defer rows.Close()
+
+	items := []models.AdminRewardRequestItem{}
+	for rows.Next() {
+		var item models.AdminRewardRequestItem
+		if err := rows.Scan(
+			&item.ID,
+			&item.UserID,
+			&item.UserEmail,
+			&item.RewardRuleID,
+			&item.RewardName,
+			&item.Symbol,
+			&item.RewardQuantity,
+			&item.Status,
+			&item.CreatedAt,
+			&item.UpdatedAt,
+		); err != nil {
+			logrus.WithError(err).WithField("status_filter", status).Error("GetRewardRequests: failed to scan row")
+			return apihelpers.SendInternalServerError("failed to fetch reward requests")
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		logrus.WithError(err).WithField("status_filter", status).Error("GetRewardRequests: row iteration error")
+		return apihelpers.SendInternalServerError("failed to fetch reward requests")
+	}
+
+	return http.StatusOK, apihelpers.ApiRes{
+		Status:  true,
+		Message: "success",
+		Data:    items,
+	}
+}
 
 func (s *Service) ApproveOrRejectRewardRequests(ctx context.Context, req *models.RewardDecisionRequest) (int, apihelpers.ApiRes) {
 	if s == nil || s.DB == nil {

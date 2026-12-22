@@ -212,7 +212,7 @@ func ProcessApprovedRequests(ctx context.Context, db *sql.DB, rewardJob RewardJo
 	if _, err := db.ExecContext(updateCtx, `
 		UPDATE order_details
 		SET order_status = 'ACCEPTED', execution_id = $1, updated_at = NOW()
-		WHERE id = $2
+		WHERE id = $2 AND order_status = 'PENDING'
 	`, executionID, orderID); err != nil {
 		logrus.WithError(err).WithFields(logrus.Fields{
 			"user_reward_id": rewardJob.UserRewardID,

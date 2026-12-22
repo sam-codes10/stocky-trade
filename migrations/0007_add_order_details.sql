@@ -19,8 +19,8 @@ CREATE TABLE IF NOT EXISTS order_details (
     qty NUMERIC(18, 6) NOT NULL,
     price NUMERIC(18, 4) NOT NULL,
     execution_id UUID,
-    order_side NOT NULL,
-    order_status NOT NULL,
+    order_side order_side NOT NULL,
+    order_status order_status NOT NULL,
     user_reward_id UUID REFERENCES user_rewards(id),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP

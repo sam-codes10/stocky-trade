@@ -12,7 +12,180 @@
     "host": "localhost:8080",
     "basePath": "/",
     "paths": {
+        "/admin/ledger": {
+            "get": {
+                "description": "Returns internal double-entry ledger rows (STOCK, CASH, BROKERAGE, STT, GST, OTHER_FEE) along with debit/credit balance and charge totals. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin Ledger"
+                ],
+                "summary": "Get double-entry ledger entries and fee summary",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Admin JWT token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by user UUID",
+                        "name": "user_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by order UUID",
+                        "name": "order_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by entry type (DEBIT, CREDIT)",
+                        "name": "entry_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by account type (STOCK, CASH, BROKERAGE, STT, GST, OTHER_FEE)",
+                        "name": "account_type",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.LedgerRes"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/reward": {
+            "get": {
+                "description": "Returns records from user_rewards filtered by status (defaults to PENDING).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin Rewards"
+                ],
+                "summary": "List user reward requests for admin review",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Admin JWT token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by status (PENDING, APPROVED, REJECTED, PROCESSING, COMPLETED, FAILED)",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/models.AdminRewardRequestItem"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            },
             "post": {
                 "description": "Updates PENDING records in user_rewards to APPROVED or REJECTED. Approved requests are enqueued to the reward worker pool.",
                 "consumes": [
@@ -767,6 +940,41 @@
                 }
             }
         },
+        "models.AdminRewardRequestItem": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "reward_name": {
+                    "type": "string"
+                },
+                "reward_quantity": {
+                    "type": "number"
+                },
+                "reward_rule_id": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_email": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        },
         "models.HistoricalINRValue": {
             "type": "object",
             "properties": {
@@ -774,6 +982,114 @@
                     "type": "string"
                 },
                 "inr_value": {
+                    "type": "number"
+                }
+            }
+        },
+        "models.LedgerEntry": {
+            "type": "object",
+            "properties": {
+                "account_type": {
+                    "type": "string"
+                },
+                "amount_inr": {
+                    "type": "number"
+                },
+                "brokerage": {
+                    "type": "number"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "entry_type": {
+                    "type": "string"
+                },
+                "gst": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "order_id": {
+                    "type": "string"
+                },
+                "order_side": {
+                    "type": "string"
+                },
+                "order_status": {
+                    "type": "string"
+                },
+                "other_charges": {
+                    "type": "number"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "qty": {
+                    "type": "number"
+                },
+                "stock_id": {
+                    "type": "string"
+                },
+                "stt": {
+                    "type": "number"
+                },
+                "symbol": {
+                    "type": "string"
+                },
+                "total_charges": {
+                    "type": "number"
+                },
+                "user_email": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "user_reward_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.LedgerRes": {
+            "type": "object",
+            "properties": {
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.LedgerEntry"
+                    }
+                },
+                "summary": {
+                    "$ref": "#/definitions/models.LedgerSummary"
+                }
+            }
+        },
+        "models.LedgerSummary": {
+            "type": "object",
+            "properties": {
+                "is_balanced": {
+                    "type": "boolean"
+                },
+                "total_brokerage_inr": {
+                    "type": "number"
+                },
+                "total_charges_inr": {
+                    "type": "number"
+                },
+                "total_credit_inr": {
+                    "type": "number"
+                },
+                "total_debit_inr": {
+                    "type": "number"
+                },
+                "total_gst_inr": {
+                    "type": "number"
+                },
+                "total_other_charges_inr": {
+                    "type": "number"
+                },
+                "total_stt_inr": {
                     "type": "number"
                 }
             }

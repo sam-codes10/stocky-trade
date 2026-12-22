@@ -12,6 +12,6 @@ import (
 func AcceptOrderRequest(order_details models.OrderDetails) string {
 	execution_id := uuid.New().String()
 	time.Sleep(2 * time.Second)
-	webhooks.ProvideOrderStatus(execution_id, order_details.OmsId)
+	go webhooks.ProvideOrderStatus(execution_id, order_details.OmsId)
 	return execution_id
 }
