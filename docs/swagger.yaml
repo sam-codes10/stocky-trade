@@ -15,6 +15,67 @@ definitions:
       inr_value:
         type: number
     type: object
+  models.PlaceOrderRequest:
+    properties:
+      order_side:
+        enum:
+        - BUY
+        - SELL
+        type: string
+      quantity:
+        type: number
+      stock_id:
+        type: string
+    required:
+    - order_side
+    - quantity
+    - stock_id
+    type: object
+  models.PlaceOrderRes:
+    properties:
+      execution_id:
+        type: string
+      order_id:
+        type: string
+      order_side:
+        type: string
+      order_status:
+        type: string
+      price:
+        type: number
+      quantity:
+        type: number
+      stock_id:
+        type: string
+      symbol:
+        type: string
+      user_id:
+        type: string
+    type: object
+  models.PortfolioHolding:
+    properties:
+      avg_price:
+        type: number
+      current_price:
+        type: number
+      current_value_inr:
+        type: number
+      quantity:
+        type: number
+      stock_id:
+        type: string
+      symbol:
+        type: string
+    type: object
+  models.PortfolioRes:
+    properties:
+      holdings:
+        items:
+          $ref: '#/definitions/models.PortfolioHolding'
+        type: array
+      total_value_inr:
+        type: number
+    type: object
   models.RewardDecisionItem:
     properties:
       action:
@@ -56,6 +117,21 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  models.StockDetails:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      price:
+        type: number
+      symbol:
+        type: string
+      updated_at:
+        type: string
+      yesterday_price:
+        type: number
     type: object
   models.TodayStockReward:
     properties:
@@ -367,6 +443,105 @@ paths:
       summary: Get historical INR value of a user's stock rewards
       tags:
       - User Rewards
+  /user/order:
+    post:
+      consumes:
+      - application/json
+      description: Creates a PENDING order in order_details, submits it to the exchange,
+        and marks it ACCEPTED with execution_id.
+      parameters:
+      - description: JWT auth token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: 'Order payload (order_side: BUY or SELL)'
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.PlaceOrderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.PlaceOrderRes'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Place a BUY or SELL stock order
+      tags:
+      - User Portfolio & Orders
+  /user/portfolio/{userId}:
+    get:
+      description: Returns holdings per stock symbol with current INR value. Clients
+        can only access their own portfolio; admins can access any user.
+      parameters:
+      - description: JWT auth token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: User UUID
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.PortfolioRes'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Get user's holdings portfolio
+      tags:
+      - User Portfolio & Orders
   /user/stats/{userId}:
     get:
       description: Returns total shares rewarded today grouped by stock symbol and
@@ -416,6 +591,51 @@ paths:
       summary: Get user reward stats and portfolio INR value
       tags:
       - User Rewards
+  /user/stock-details:
+    get:
+      description: Returns stock metadata from stocks_price. Pass optional query param
+        "symbol" to filter by symbol (returns 404 if not found).
+      parameters:
+      - description: JWT auth token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Stock symbol (e.g. INFY, TCS)
+        in: query
+        name: symbol
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/models.StockDetails'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Fetch stock metadata and prices by symbol
+      tags:
+      - User Portfolio & Orders
   /user/today-stocks/{userId}:
     get:
       description: Returns all completed stock rewards granted to the user today.

@@ -377,6 +377,161 @@ const docTemplate = `{
                 }
             }
         },
+        "/user/order": {
+            "post": {
+                "description": "Creates a PENDING order in order_details, submits it to the exchange, and marks it ACCEPTED with execution_id.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User Portfolio \u0026 Orders"
+                ],
+                "summary": "Place a BUY or SELL stock order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "JWT auth token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "Order payload (order_side: BUY or SELL)",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.PlaceOrderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.PlaceOrderRes"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            }
+        },
+        "/user/portfolio/{userId}": {
+            "get": {
+                "description": "Returns holdings per stock symbol with current INR value. Clients can only access their own portfolio; admins can access any user.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User Portfolio \u0026 Orders"
+                ],
+                "summary": "Get user's holdings portfolio",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "JWT auth token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User UUID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.PortfolioRes"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            }
+        },
         "/user/stats/{userId}": {
             "get": {
                 "description": "Returns total shares rewarded today grouped by stock symbol and the current INR value of the user's portfolio (holdings + net positions). Clients can only access their own data; admins can access any user.",
@@ -439,6 +594,77 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            }
+        },
+        "/user/stock-details": {
+            "get": {
+                "description": "Returns stock metadata from stocks_price. Pass optional query param \"symbol\" to filter by symbol (returns 404 if not found).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User Portfolio \u0026 Orders"
+                ],
+                "summary": "Fetch stock metadata and prices by symbol",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "JWT auth token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Stock symbol (e.g. INFY, TCS)",
+                        "name": "symbol",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/models.StockDetails"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/apihelpers.ApiRes"
                         }
@@ -555,6 +781,98 @@ const docTemplate = `{
                 }
             }
         },
+        "models.PlaceOrderRequest": {
+            "type": "object",
+            "required": [
+                "order_side",
+                "quantity",
+                "stock_id"
+            ],
+            "properties": {
+                "order_side": {
+                    "type": "string",
+                    "enum": [
+                        "BUY",
+                        "SELL"
+                    ]
+                },
+                "quantity": {
+                    "type": "number"
+                },
+                "stock_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PlaceOrderRes": {
+            "type": "object",
+            "properties": {
+                "execution_id": {
+                    "type": "string"
+                },
+                "order_id": {
+                    "type": "string"
+                },
+                "order_side": {
+                    "type": "string"
+                },
+                "order_status": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "quantity": {
+                    "type": "number"
+                },
+                "stock_id": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PortfolioHolding": {
+            "type": "object",
+            "properties": {
+                "avg_price": {
+                    "type": "number"
+                },
+                "current_price": {
+                    "type": "number"
+                },
+                "current_value_inr": {
+                    "type": "number"
+                },
+                "quantity": {
+                    "type": "number"
+                },
+                "stock_id": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PortfolioRes": {
+            "type": "object",
+            "properties": {
+                "holdings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.PortfolioHolding"
+                    }
+                },
+                "total_value_inr": {
+                    "type": "number"
+                }
+            }
+        },
         "models.RewardDecisionItem": {
             "type": "object",
             "required": [
@@ -615,6 +933,29 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "models.StockDetails": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "symbol": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "yesterday_price": {
+                    "type": "number"
                 }
             }
         },

@@ -54,12 +54,12 @@ func InitRouters(db *sql.DB, redisClient redis.Client, rewardPool *worker.Reward
 	userRoutes := r.Group("/user")
 	userRoutes.Use(middleware.UserAuthMiddleware())
 	{
+		userRoutes.GET("/stock-details", controllers.GetStockDetails)
 		userRoutes.GET("/today-stocks/:userId", controllers.GetTodayStocks)
 		userRoutes.GET("/historical-inr/:userId", controllers.GetHistoricalINR)
 		userRoutes.GET("/stats/:userId", controllers.GetUserStats)
-		userRoutes.GET("/portfolio/{userId}")
-		userRoutes.POST("/buy-stock")
-		userRoutes.POST("/sell-stock")
+		userRoutes.GET("/portfolio/:userId", controllers.GetPortfolio)
+		userRoutes.POST("/order", controllers.PlaceOrder)
 	}
 
 	adminRoutes := r.Group("/admin")
