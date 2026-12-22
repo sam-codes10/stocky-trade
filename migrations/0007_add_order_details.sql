@@ -11,3 +11,5 @@ CREATE TABLE IF NOT EXISTS order_details (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX idx_order_details_user_id ON order_details(user_id);
