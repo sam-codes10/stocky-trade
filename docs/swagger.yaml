@@ -1,0 +1,182 @@
+basePath: /
+definitions:
+  apihelpers.ApiRes:
+    properties:
+      data: {}
+      message:
+        type: string
+      status:
+        type: boolean
+    type: object
+  models.UserAuthRes:
+    properties:
+      auth_token:
+        type: string
+      role:
+        type: string
+      user_id:
+        type: string
+    type: object
+  models.UserLogin:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+      role:
+        enum:
+        - client
+        - admin
+        type: string
+    required:
+    - email
+    - password
+    - role
+    type: object
+  models.UserSignup:
+    properties:
+      email:
+        type: string
+      password:
+        minLength: 4
+        type: string
+    required:
+    - email
+    - password
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: Authentication and trading API for Stocky Trade.
+  title: Stocky Trade API
+  version: "1.0"
+paths:
+  /auth/admin-signup:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new user account with role "admin" and returns a 1-hour
+        JWT auth token.
+      parameters:
+      - description: Admin signup payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.UserSignup'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserAuthRes'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Register a new admin user
+      tags:
+      - Auth
+  /auth/client-signup:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new user account with role "client" and returns a 1-hour
+        JWT auth token.
+      parameters:
+      - description: Client signup payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.UserSignup'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserAuthRes'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Register a new client user
+      tags:
+      - Auth
+  /auth/user-login:
+    post:
+      consumes:
+      - application/json
+      description: Verifies email, role, and password against the stored hash and
+        returns a 1-hour JWT auth token.
+      parameters:
+      - description: User login payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.UserLogin'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserAuthRes'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Log in a client or admin user
+      tags:
+      - Auth
+schemes:
+- http
+swagger: "2.0"
