@@ -137,21 +137,22 @@ func seedStocksPrice(ctx context.Context, db *sql.DB) error {
 	}()
 
 	stocks := []struct {
-		symbol string
-		price  float64
+		symbol         string
+		price          float64
+		yesterdayPrice float64
 	}{
-		{symbol: "INFY", price: 250.00},
-		{symbol: "TCS", price: 350.00},
-		{symbol: "RELIANCE", price: 420.00},
-		{symbol: "SBIN", price: 180.00},
+		{symbol: "INFY", price: 250.00, yesterdayPrice: 245.00},
+		{symbol: "TCS", price: 350.00, yesterdayPrice: 342.00},
+		{symbol: "RELIANCE", price: 420.00, yesterdayPrice: 415.00},
+		{symbol: "SBIN", price: 180.00, yesterdayPrice: 176.00},
 	}
 
 	for _, stock := range stocks {
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO stocks_price (id, symbol, price, created_at, updated_at)
-			VALUES ($1, $2, $3, NOW(), NOW())
+			INSERT INTO stocks_price (id, symbol, price, yesterday_price, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, NOW(), NOW())
 			ON CONFLICT (symbol) DO NOTHING
-		`, uuid.New().String(), stock.symbol, stock.price)
+		`, uuid.New().String(), stock.symbol, stock.price, stock.yesterdayPrice)
 		if err != nil {
 			return fmt.Errorf("error seeding stock %s: %w", stock.symbol, err)
 		}
@@ -278,6 +279,7 @@ func seedRewardRules(ctx context.Context, db *sql.DB) error {
 	}{
 		{name: "welcome", description: "onboarding event", symbol: "INFY", quantity: 2},
 		{name: "5 orders", description: "trading milestone of 5", symbol: "TCS", quantity: 3},
+		{name: "10 orders", description: "trading milestone of 10", symbol: "RELIANCE", quantity: 5},
 	}
 
 	for _, rule := range rules {

@@ -5,6 +5,7 @@ import (
 	_ "stocky-trade/docs"
 	"stocky-trade/internal/apis/controllers"
 	"stocky-trade/internal/apis/middleware"
+	"stocky-trade/internal/worker"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -29,7 +30,7 @@ func requestLogger() gin.HandlerFunc {
 	}
 }
 
-func InitRouters(db *sql.DB, redisClient redis.Client) *gin.Engine {
+func InitRouters(db *sql.DB, redisClient redis.Client, rewardPool *worker.RewardWorkerPool) *gin.Engine {
 	r := gin.New()
 	r.Use(requestLogger())
 
@@ -38,6 +39,7 @@ func InitRouters(db *sql.DB, redisClient redis.Client) *gin.Engine {
 	dependecies := controllers.Dependecies{
 		DB:          db,
 		RedisClient: &redisClient,
+		RewardPool:  rewardPool,
 	}
 
 	controllers := controllers.NewController(&dependecies)
@@ -52,12 +54,18 @@ func InitRouters(db *sql.DB, redisClient redis.Client) *gin.Engine {
 	userRoutes := r.Group("/user")
 	userRoutes.Use(middleware.UserAuthMiddleware())
 	{
-		userRoutes.GET("/today-stocks{userId}",)
-		userRoutes.GET("/historical-inr/{userId}")
-		userRoutes.GET("/stats")
+		userRoutes.GET("/today-stocks/:userId", controllers.GetTodayStocks)
+		userRoutes.GET("/historical-inr/:userId", controllers.GetHistoricalINR)
+		userRoutes.GET("/stats/:userId", controllers.GetUserStats)
 		userRoutes.GET("/portfolio/{userId}")
 		userRoutes.POST("/buy-stock")
 		userRoutes.POST("/sell-stock")
+	}
+
+	adminRoutes := r.Group("/admin")
+	adminRoutes.Use(middleware.AdminAuthMiddleware())
+	{
+		adminRoutes.POST("/reward",controllers.ApproveOrRejectRewardRequests)
 	}
 
 	return r

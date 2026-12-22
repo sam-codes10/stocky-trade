@@ -1,17 +1,22 @@
 package webhooks
 
-// import "time"
+import "time"
 
-// dummy api from exchange which accepts order and returns execution_id
-func AcceptOrderUpdates() string {
-	execution_id := ""
-	go provideOrderStatus(execution_id)
-	return execution_id
+type OrderUpdateJob struct {
+	ExecutionID string
+	OmsID       string
+	OrderStatus string
 }
 
-func provideOrderStatus(execution_id string)  {
-	// order_status := "PENDING"
-	// // dummy check for status
-	// order_status = "COMPLETED"
-	
+var OrderUpdatesChan = make(chan OrderUpdateJob, 100)
+
+func ProvideOrderStatus(execution_id, oms_id string) {
+	order_status := "COMPLETED"
+	time.Sleep(2 * time.Second)
+
+	OrderUpdatesChan <- OrderUpdateJob{
+		ExecutionID: execution_id,
+		OmsID:       oms_id,
+		OrderStatus: order_status,
+	}
 }

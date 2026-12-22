@@ -25,6 +25,8 @@ func UserAuthMiddleware() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Token expired"})
 			return
 		}
+		c.Set("user_id", claims.UserId)
+		c.Set("user_role", claims.Role)
 		c.Next()
 	}
 }
@@ -49,6 +51,8 @@ func AdminAuthMiddleware() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Unauthorized"})
 			return
 		}
+		c.Set("user_id", claims.UserId)
+		c.Set("user_role", claims.Role)
 		c.Next()
 	}
 }

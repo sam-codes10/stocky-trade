@@ -12,6 +12,89 @@
     "host": "localhost:8080",
     "basePath": "/",
     "paths": {
+        "/admin/reward": {
+            "post": {
+                "description": "Updates PENDING records in user_rewards to APPROVED or REJECTED. Approved requests are enqueued to the reward worker pool.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin Rewards"
+                ],
+                "summary": "Approve or reject pending user reward requests",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Admin JWT token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "List of approve/reject decisions",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.RewardDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.RewardDecisionResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/admin-signup": {
             "post": {
                 "description": "Creates a new user account with role \"admin\" and returns a 1-hour JWT auth token.",
@@ -212,6 +295,237 @@
                     }
                 }
             }
+        },
+        "/user/historical-inr/{userId}": {
+            "get": {
+                "description": "Returns the daily INR value of completed stock rewards for all past days up to yesterday. Clients can only access their own data; admins can access any user.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User Rewards"
+                ],
+                "summary": "Get historical INR value of a user's stock rewards",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "JWT auth token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User UUID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/models.HistoricalINRValue"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            }
+        },
+        "/user/stats/{userId}": {
+            "get": {
+                "description": "Returns total shares rewarded today grouped by stock symbol and the current INR value of the user's portfolio (holdings + net positions). Clients can only access their own data; admins can access any user.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User Rewards"
+                ],
+                "summary": "Get user reward stats and portfolio INR value",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "JWT auth token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User UUID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.UserStatsRes"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            }
+        },
+        "/user/today-stocks/{userId}": {
+            "get": {
+                "description": "Returns all completed stock rewards granted to the user today. Clients can only access their own data; admins can access any user.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User Rewards"
+                ],
+                "summary": "Get today's stock rewards for a user",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "JWT auth token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User UUID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/apihelpers.ApiRes"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/models.TodayStockReward"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apihelpers.ApiRes"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -224,6 +538,123 @@
                 },
                 "status": {
                     "type": "boolean"
+                }
+            }
+        },
+        "models.HistoricalINRValue": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "inr_value": {
+                    "type": "number"
+                }
+            }
+        },
+        "models.RewardDecisionItem": {
+            "type": "object",
+            "required": [
+                "action",
+                "id"
+            ],
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "approve",
+                        "reject"
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.RewardDecisionRequest": {
+            "type": "object",
+            "required": [
+                "decisions"
+            ],
+            "properties": {
+                "decisions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/models.RewardDecisionItem"
+                    }
+                }
+            }
+        },
+        "models.RewardDecisionResult": {
+            "type": "object",
+            "properties": {
+                "approved": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "queue_failed": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "rejected": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "models.TodayStockReward": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "current_price": {
+                    "type": "number"
+                },
+                "inr_value": {
+                    "type": "number"
+                },
+                "quantity": {
+                    "type": "number"
+                },
+                "reward_name": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "stock_id": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
+                },
+                "user_reward_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.TodaySymbolRewardSummary": {
+            "type": "object",
+            "properties": {
+                "symbol": {
+                    "type": "string"
+                },
+                "total_shares": {
+                    "type": "number"
                 }
             }
         },
@@ -277,6 +708,20 @@
                 "password": {
                     "type": "string",
                     "minLength": 4
+                }
+            }
+        },
+        "models.UserStatsRes": {
+            "type": "object",
+            "properties": {
+                "portfolio_value_inr": {
+                    "type": "number"
+                },
+                "today_rewards_by_symbol": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.TodaySymbolRewardSummary"
+                    }
                 }
             }
         }

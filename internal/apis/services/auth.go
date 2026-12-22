@@ -1,25 +1,29 @@
 package services
 
 import (
-	
 	"database/sql"
-	
+
 	"errors"
 	"net/http"
 	"os"
 	"stocky-trade/internal/apis/apihelpers"
 	"stocky-trade/internal/apis/models"
+	"stocky-trade/internal/worker"
 
 	"github.com/sirupsen/logrus"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type Service struct {
-	DB *sql.DB
+	DB         *sql.DB
+	RewardPool *worker.RewardWorkerPool
 }
 
-func NewService(db *sql.DB) *Service {
-	return &Service{DB: db}
+func NewService(db *sql.DB, rewardPool *worker.RewardWorkerPool) *Service {
+	return &Service{
+		DB:         db,
+		RewardPool: rewardPool,
+	}
 }
 
 func (s *Service) UserSignup(params *models.UserSignup) (int, apihelpers.ApiRes) {
@@ -83,6 +87,8 @@ func (s *Service) UserSignup(params *models.UserSignup) (int, apihelpers.ApiRes)
 		"email":   params.Email,
 		"role":    data.Role,
 	}).Info("UserSignup: user created successfully")
+
+	go s.AdmitUserReward(data.UserId, "welcome")
 
 	return http.StatusOK, apihelpers.ApiRes{
 		Status:  true,

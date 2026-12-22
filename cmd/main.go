@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"stocky-trade/internal/apis"
+	"stocky-trade/internal/worker"
 	"stocky-trade/resources"
 
 	"github.com/sirupsen/logrus"
@@ -19,7 +21,21 @@ func main() {
 		logrus.Fatal(err)
 	}
 
-	server := apis.InitRouters(resources.Db, *resources.Rdb)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	orderUpdatePool := worker.NewOrderUpdateWorkerPool(resources.Db, 8)
+	orderUpdatePool.Start(ctx)
+
+	rewardPool := worker.NewRewardWorkerPool(resources.Db, 8, 100)
+	rewardPool.Start(ctx)
+
+	defer func() {
+		cancel()
+		rewardPool.Stop()
+		orderUpdatePool.Stop()
+	}()
+
+	server := apis.InitRouters(resources.Db, *resources.Rdb, rewardPool)
 	logrus.Info("Server starting on :8080 (Swagger UI: http://localhost:8080/swagger/index.html)")
 	if err := server.Run(":8080"); err != nil {
 		logrus.Fatal(err)

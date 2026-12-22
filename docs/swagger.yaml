@@ -8,6 +8,83 @@ definitions:
       status:
         type: boolean
     type: object
+  models.HistoricalINRValue:
+    properties:
+      date:
+        type: string
+      inr_value:
+        type: number
+    type: object
+  models.RewardDecisionItem:
+    properties:
+      action:
+        enum:
+        - approve
+        - reject
+        type: string
+      id:
+        type: string
+    required:
+    - action
+    - id
+    type: object
+  models.RewardDecisionRequest:
+    properties:
+      decisions:
+        items:
+          $ref: '#/definitions/models.RewardDecisionItem'
+        minItems: 1
+        type: array
+    required:
+    - decisions
+    type: object
+  models.RewardDecisionResult:
+    properties:
+      approved:
+        items:
+          type: string
+        type: array
+      queue_failed:
+        items:
+          type: string
+        type: array
+      rejected:
+        items:
+          type: string
+        type: array
+      skipped:
+        items:
+          type: string
+        type: array
+    type: object
+  models.TodayStockReward:
+    properties:
+      created_at:
+        type: string
+      current_price:
+        type: number
+      inr_value:
+        type: number
+      quantity:
+        type: number
+      reward_name:
+        type: string
+      status:
+        type: string
+      stock_id:
+        type: string
+      symbol:
+        type: string
+      user_reward_id:
+        type: string
+    type: object
+  models.TodaySymbolRewardSummary:
+    properties:
+      symbol:
+        type: string
+      total_shares:
+        type: number
+    type: object
   models.UserAuthRes:
     properties:
       auth_token:
@@ -44,6 +121,15 @@ definitions:
     - email
     - password
     type: object
+  models.UserStatsRes:
+    properties:
+      portfolio_value_inr:
+        type: number
+      today_rewards_by_symbol:
+        items:
+          $ref: '#/definitions/models.TodaySymbolRewardSummary'
+        type: array
+    type: object
 host: localhost:8080
 info:
   contact: {}
@@ -51,6 +137,59 @@ info:
   title: Stocky Trade API
   version: "1.0"
 paths:
+  /admin/reward:
+    post:
+      consumes:
+      - application/json
+      description: Updates PENDING records in user_rewards to APPROVED or REJECTED.
+        Approved requests are enqueued to the reward worker pool.
+      parameters:
+      - description: Admin JWT token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: List of approve/reject decisions
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.RewardDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.RewardDecisionResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Approve or reject pending user reward requests
+      tags:
+      - Admin Rewards
   /auth/admin-signup:
     post:
       consumes:
@@ -177,6 +316,156 @@ paths:
       summary: Log in a client or admin user
       tags:
       - Auth
+  /user/historical-inr/{userId}:
+    get:
+      description: Returns the daily INR value of completed stock rewards for all
+        past days up to yesterday. Clients can only access their own data; admins
+        can access any user.
+      parameters:
+      - description: JWT auth token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: User UUID
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/models.HistoricalINRValue'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Get historical INR value of a user's stock rewards
+      tags:
+      - User Rewards
+  /user/stats/{userId}:
+    get:
+      description: Returns total shares rewarded today grouped by stock symbol and
+        the current INR value of the user's portfolio (holdings + net positions).
+        Clients can only access their own data; admins can access any user.
+      parameters:
+      - description: JWT auth token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: User UUID
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.UserStatsRes'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Get user reward stats and portfolio INR value
+      tags:
+      - User Rewards
+  /user/today-stocks/{userId}:
+    get:
+      description: Returns all completed stock rewards granted to the user today.
+        Clients can only access their own data; admins can access any user.
+      parameters:
+      - description: JWT auth token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: User UUID
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/apihelpers.ApiRes'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/models.TodayStockReward'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apihelpers.ApiRes'
+      summary: Get today's stock rewards for a user
+      tags:
+      - User Rewards
 schemes:
 - http
 swagger: "2.0"

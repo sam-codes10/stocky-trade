@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"stocky-trade/internal/apis/models"
 	"stocky-trade/internal/apis/services"
+	"stocky-trade/internal/worker"
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
@@ -14,6 +15,7 @@ import (
 type Dependecies struct {
 	DB          *sql.DB
 	RedisClient *redis.Client
+	RewardPool  *worker.RewardWorkerPool
 }
 
 type Controller struct {
@@ -24,7 +26,7 @@ type Controller struct {
 func NewController(deps *Dependecies) *Controller {
 	return &Controller{
 		dependecies: *deps,
-		services:    services.NewService(deps.DB),
+		services:    services.NewService(deps.DB, deps.RewardPool),
 	}
 }
 
