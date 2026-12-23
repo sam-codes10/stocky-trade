@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
@@ -30,16 +29,15 @@ func requestLogger() gin.HandlerFunc {
 	}
 }
 
-func InitRouters(db *sql.DB, redisClient redis.Client, rewardPool *worker.RewardWorkerPool) *gin.Engine {
+func InitRouters(db *sql.DB, rewardPool *worker.RewardWorkerPool) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery(), requestLogger())
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	dependecies := controllers.Dependecies{
-		DB:          db,
-		RedisClient: &redisClient,
-		RewardPool:  rewardPool,
+		DB:         db,
+		RewardPool: rewardPool,
 	}
 
 	controllers := controllers.NewController(&dependecies)

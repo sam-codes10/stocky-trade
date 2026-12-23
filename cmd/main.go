@@ -35,7 +35,7 @@ func main() {
 		orderUpdatePool.Stop()
 	}()
 
-	server := apis.InitRouters(resources.Db, *resources.Rdb, rewardPool)
+	server := apis.InitRouters(resources.Db, rewardPool)
 	logrus.Info("Server starting on :8080 (Swagger UI: http://localhost:8080/swagger/index.html)")
 	if err := server.Run(":8080"); err != nil {
 		logrus.Fatal(err)

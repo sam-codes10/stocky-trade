@@ -8,13 +8,11 @@ import (
 	"stocky-trade/internal/worker"
 
 	"github.com/gin-gonic/gin"
-	"github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 )
 
 type Dependecies struct {
 	DB          *sql.DB
-	RedisClient *redis.Client
 	RewardPool  *worker.RewardWorkerPool
 }
 

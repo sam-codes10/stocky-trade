@@ -5,13 +5,11 @@ import (
 	"database/sql"
 	"stocky-trade/migrations"
 
-	"github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 )
 
 
 var Db *sql.DB
-var Rdb *redis.Client
 
 func InitConnection() error {
 	if err := connectPostgres(); err != nil {
@@ -29,14 +27,9 @@ func InitConnection() error {
 		return err
 	}
 
-	if err := connectRedis(); err != nil {
-		logrus.Error("Unable to connect Redis ", err)
-		return err
-	}
 	return nil
 }
 
 func CloseConnection() {
 	Db.Close()
-	Rdb.Close()
 }
