@@ -257,3 +257,5 @@ erDiagram
   - Add corporate actions (`SPLIT`, `MERGER`, `DELIST`) and reversal/refund entries in `ledger` for reward adjustments.
   - Replace in-memory Go channels with Kafka / RabbitMQ / Redis Streams to scale worker pools horizontally across multiple instances.
   - Add `last_fetched_at` and retry/backoff around the external price API to flag stale valuations during downtime.
+  - Add cron-job to convert position to holding after market, a proper settlement job is required
+  - Apply cache to develop scalable apis
