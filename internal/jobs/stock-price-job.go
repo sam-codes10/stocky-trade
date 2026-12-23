@@ -18,6 +18,27 @@ type stockEntry struct {
 	Symbol string `json:"symbol"`
 }
 
+// StartStockPriceJob runs StockPriceJob periodically until ctx is cancelled.
+func StartStockPriceJob(ctx context.Context, interval time.Duration) {
+	if interval <= 0 {
+		interval = time.Hour
+	}
+
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	logrus.WithField("interval", interval.String()).Info("StockPriceJob scheduler started")
+	for {
+		select {
+		case <-ctx.Done():
+			logrus.Info("StockPriceJob scheduler stopping (context cancelled)")
+			return
+		case <-ticker.C:
+			StockPriceJob()
+		}
+	}
+}
+
 func StockPriceJob() {
 	if resources.Db == nil {
 		logrus.Error("StockPriceJob: database connection is not initialized")

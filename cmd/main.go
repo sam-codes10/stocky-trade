@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"stocky-trade/internal/apis"
+	"stocky-trade/internal/jobs"
 	"stocky-trade/internal/worker"
 	"stocky-trade/resources"
+	"time"
 
 	"github.com/sirupsen/logrus"
 )
@@ -22,6 +24,8 @@ func main() {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
+
+	go jobs.StartStockPriceJob(ctx, time.Hour)
 
 	orderUpdatePool := worker.NewOrderUpdateWorkerPool(resources.Db, 8)
 	orderUpdatePool.Start(ctx)

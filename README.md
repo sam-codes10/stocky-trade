@@ -39,7 +39,7 @@ On startup, the server automatically:
 - Connects to PostgreSQL (`resources/postgres.go`).
 - Applies all unapplied SQL migrations in `migrations/` (`0001`–`0008`), tracked in `schema_migrations`.
 - Runs idempotent seeding (`migrations/seeds.go`).
-- Starts both 8-worker pools (`RewardWorkerPool` and `OrderUpdateWorkerPool`).
+- Starts both 8-worker pools (`RewardWorkerPool` and `OrderUpdateWorkerPool`) and the hourly stock price scheduler (`jobs.StartStockPriceJob`).
 - Listens on **http://localhost:8080**.
 
 ### 4. Explore Swagger UI
@@ -161,7 +161,7 @@ Two independent 8-worker pools decouple HTTP requests from slow exchange/settlem
 
 ### 5. Stock Price Job (`internal/jobs/stock-price-job.go`)
 - `StockPriceJob()` reads stock symbols from `internal/jobs/stocks.json`, generates random prices between `₹100.00` and `₹500.00` via `fetchStockPrice`, and upserts them into `stocks_price` (`ON CONFLICT (symbol) DO UPDATE SET price = EXCLUDED.price, updated_at = CURRENT_TIMESTAMP`).
-- *Note:* `StockPriceJob()` is implemented as a standalone job function ready to be triggered by a cron / hourly `time.NewTicker(time.Hour)` in `cmd/main.go`. It is **not** currently wired into `cmd/main.go` so seeded prices remain deterministic during testing.
+- Scheduled hourly in `cmd/main.go` via `go jobs.StartStockPriceJob(ctx, time.Hour)` and stops cleanly when `ctx` is cancelled on shutdown.
 
 ### 6. Buy / Sell Simulation API (`POST /user/order`)
 - Allows clients (or testers) to simulate real `BUY` and `SELL` orders using the exact same order placement flow as `ProcessApprovedRequests` (minus reward updates): lookup price in `stocks_price` → insert `PENDING` row in `order_details` → call `AcceptOrderRequest` → update `ACCEPTED` with `execution_id` → async webhook completes the order, updates `positions`/`holdings`, writes double-entry `ledger`, and checks order milestones.
@@ -253,7 +253,7 @@ erDiagram
 - **Duplicate rewards / replay attacks:** Guarded by `pg_advisory_xact_lock`, `UNIQUE(user_id, reward_rule_id)` in `user_rewards`, atomic `UPDATE ... WHERE status = 'PENDING'` on admin approval, and `SELECT ... FOR UPDATE` + terminal-status check in `ProcessOrderUpdates`.
 - **Rounding & precision:** Quantities use `NUMERIC(18,6)` and INR amounts/fees use `NUMERIC(18,4)` in PostgreSQL; Go rounds amounts consistently (`round4` in ledger, `roundTo2` in API responses).
 - **Future extensions:**
-  - Wire `jobs.StockPriceJob()` onto an hourly `time.NewTicker(time.Hour)` in `cmd/main.go` and add a `stock_price_history` table for multi-day closing prices.
+  - Add a `stock_price_history` table for multi-day closing prices.
   - Add corporate actions (`SPLIT`, `MERGER`, `DELIST`) and reversal/refund entries in `ledger` for reward adjustments.
   - Replace in-memory Go channels with Kafka / RabbitMQ / Redis Streams to scale worker pools horizontally across multiple instances.
   - Add `last_fetched_at` and retry/backoff around the external price API to flag stale valuations during downtime.
